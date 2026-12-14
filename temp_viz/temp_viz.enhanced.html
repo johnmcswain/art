@@ -280,13 +280,23 @@ body.comparing #compareValues{display:block}body.comparing #pins{display:none}
 #tools{max-width:420px}
 @media(min-width:901px) and (max-width:1350px){#plate h1{font-size:16px;letter-spacing:.32em;white-space:nowrap}#hud{gap:10px;grid-template-columns:240px minmax(0,1fr) 310px}#scale{width:240px}#rail{width:100%;gap:7px}#compareBar{width:100%;padding:8px}#compareBar .compare-actions{flex-direction:column}#compareBar button{height:24px}#tools{max-width:310px;justify-content:flex-end}}
 @media(max-width:900px){#compareBar{grid-column:1;grid-row:4;width:100%;padding:8px}#compareBar label{font-size:8px}#compareValues{padding:8px}#compareValues table{font-size:9px}#compareValues td,#compareValues th{font-size:9px}#tools{max-width:100%;flex-wrap:wrap;justify-content:center}#placeStatus{max-width:145px;font-size:9px}#divider{top:35%;height:22%}#placeResults button{min-height:48px}}
+
+/* Iteration 03: Living 32°F freeze front, tactile thermal plumes, Δ Surface, loop & thermo-acoustics */
+#loopPlay{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink-mute);cursor:pointer;display:grid;place-items:center;font-size:12px;line-height:1;padding:0;transition:border-color .16s,color .16s}
+#loopPlay:hover{color:var(--ink);border-color:#2b3947}
+#loopPlay[aria-pressed=true]{color:var(--accent);border-color:var(--accent-dim)}
+body.delta-mode #comparison{display:none!important}
+#freeze.zero::after{content:"0° Δ"}
+#tools{max-width:460px}
+@media(min-width:901px) and (max-width:1350px){#tools{max-width:340px}}
+@media(max-width:900px){#loopPlay{width:26px;height:26px;font-size:11px}}
 </style>
 
 <canvas id="gl" tabindex="0" aria-label="Thermal atlas. Drag to orbit, scroll to zoom, click stations to pin. Keyboard: arrows orbit, Q and E zoom, Space plays the record."></canvas>
 
 <div id="hud">
   <div id="plate">
-    <h1>Thermal Atlas</h1><span class="edition">Luminous edition / 02</span><div id="placeStatus" role="status"></div>
+    <h1>Thermal Atlas</h1><span class="edition">Luminous edition / 03</span><div id="placeStatus" role="status"></div>
     <div class="rule"></div>
     <p><b>159 weather stations</b>, monthly means of daily temperature. Terrain height and
        colour both encode temperature — drag to orbit, scrub the timeline below.</p>
@@ -323,7 +333,7 @@ body.comparing #compareValues{display:block}body.comparing #pins{display:none}
   </div>
 
   <div id="rail">
-    <button id="play" aria-label="Play the record"><svg id="playIcon" viewBox="0 0 12 12"><path d="M2 1l8 5-8 5z"/></svg></button>
+    <button id="play" aria-label="Play the record"><svg id="playIcon" viewBox="0 0 12 12"><path d="M2 1l8 5-8 5z"/></svg></button><button id="loopPlay" type="button" aria-pressed="true" aria-label="Loop playback continuously" title="Continuous seasonal breathing loop">↻</button>
     <div id="track" role="slider" tabindex="0" aria-label="Month" aria-valuemin="0" aria-valuenow="0">
       <div class="ln"></div><div class="fl" id="fl"></div><div id="knob"></div>
     </div>
@@ -333,7 +343,7 @@ body.comparing #compareValues{display:block}body.comparing #pins{display:none}
   <section id="compareBar" aria-label="Season comparison controls">
     <label for="monthA">A · LEFT<select id="monthA" aria-label="Left comparison month"></select></label>
     <label for="monthB">B · RIGHT<select id="monthB" aria-label="Right comparison month"></select></label>
-    <div class="compare-actions"><button class="tb" id="centerCompare" title="Center divider">50 / 50</button><button class="tb" id="closeCompare">Done</button></div>
+    <div class="compare-actions"><button class="tb" id="deltaCompare" aria-pressed="false" title="Sculpt 3D seasonal change (B minus A)">Δ Map</button><button class="tb" id="centerCompare" title="Center divider">50 / 50</button><button class="tb" id="closeCompare">Done</button></div>
   </section>
   <div id="tools">
     <div id="unit" class="unitsw">
@@ -342,7 +352,7 @@ body.comparing #compareValues{display:block}body.comparing #pins{display:none}
     <button class="tb" id="btnFlat" aria-pressed="false">Flat</button>
     <button class="tb" id="btnLink" title="Copy a link to this exact view">Link</button>
     <button class="tb" id="btnTable">Data</button>
-    <button class="tb" id="btnPlaces">My places</button><button class="tb" id="btnCompare" aria-pressed="false">Compare</button><button class="tb" id="btnLook">Look</button><button class="tb" id="btnHelp" aria-label="About and controls">?</button>
+    <button class="tb" id="btnPlaces">My places</button><button class="tb" id="btnCompare" aria-pressed="false">Compare</button><button class="tb" id="btnLook">Look</button><button class="tb" id="btnSound" aria-pressed="false" title="Toggle procedural thermo-acoustic sound">♪</button><button class="tb" id="btnHelp" aria-label="About and controls">?</button>
   </div>
 </div>
 
@@ -374,8 +384,8 @@ body.comparing #compareValues{display:block}body.comparing #pins{display:none}
 (function(){
 const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
 let RM = motionQuery.matches;
-const look = {radiance:0.65, atmosphere:0.65, flow:0.8, motion:!RM};
-const cmp={active:false,a:"",b:"",split:0.5,left:null,right:null,stamp:"",hoverKey:""};
+const look = {radiance:0.65, atmosphere:0.65, flow:0.8, freeze:1.0, motion:!RM};
+const cmp={active:false,a:"",b:"",split:0.5,delta:false,deltaCache:null,left:null,right:null,stamp:"",hoverKey:""};
 motionQuery.addEventListener("change", e=>{ RM=e.matches; if(RM){look.motion=false;playing=false;syncPlay();if(panelMode==="look")paintLook();} });
 const boot = document.getElementById("boot"), bootT = document.getElementById("bootT"),
       bootP = document.getElementById("bootP"), failEl = document.getElementById("fail");
@@ -653,7 +663,7 @@ function sampleField(x,z){ // bilinear, world coords -> °F
   const tx = Math.max(0,Math.min(1,fx-x0)), tz = Math.max(0,Math.min(1,fz-z0));
   const a = field[z0*GW+x0], b = field[z0*GW+x1], c = field[z1*GW+x0], d = field[z1*GW+x1];
   const v = (a+(b-a)*tx) + ((c+(d-c)*tx) - (a+(b-a)*tx))*tz;
-  return TMIN + v*TSPAN;
+  return (cmp.active && cmp.delta ? DELTA_MIN : TMIN) + v*(cmp.active && cmp.delta ? DELTA_SPAN : TSPAN);
 }
 
 /* ══════════════════ land raster (picking + particle mask) ══════════════════ */
@@ -957,7 +967,7 @@ const terrainFS = `#version 300 es
 precision highp float;
 in vec3 vW; in float vT; in float vState;
 uniform sampler2D uRamp;
-uniform float uRelief, uHover, uIso, uTMin, uTSpan, uUnder;
+uniform float uRelief, uHover, uIso, uTMin, uTSpan, uUnder, uFreeze, uDeltaMode;
 uniform vec2 uTexel;         // world size of one field texel
 uniform vec3 uSunCol;        // colour of the key light for this month
 uniform vec3 uLight;         // ambient / key / fill gains
@@ -999,12 +1009,18 @@ void main(){
   // specular sheen picks out the slope of steep thermal gradients
   vec3 H = normalize(L1+V);
   float NoH=max(dot(n,H),0.0), NoV=max(dot(n,V),0.001), NoL=max(dot(n,L1),0.001);
-  float roughness=0.40, a2=pow(roughness,4.0);
+  float degRaw = uTMin + vT*uTSpan;
+  float frost = uDeltaMode > 0.5 ? 0.0 : (1.0 - smoothstep(24.0, 33.5, degRaw)) * clamp(uFreeze, 0.0, 1.5);
+  float heatMat = uDeltaMode > 0.5 ? 0.0 : smoothstep(82.0, 98.0, degRaw);
+  float roughness = mix(0.42, 0.21, clamp(frost, 0.0, 1.0));
+  roughness = mix(roughness, 0.55, heatMat);
+  float a2=pow(roughness,4.0);
   float denom=NoH*NoH*(a2-1.0)+1.0;
   float distribution=a2/(3.14159*denom*denom);
   float k=pow(roughness+1.0,2.0)/8.0;
   float geometry=(NoV/(NoV*(1.0-k)+k))*(NoL/(NoL*(1.0-k)+k));
-  vec3 fresnel=vec3(0.035)+(1.0-vec3(0.035))*pow(1.0-max(dot(H,V),0.0),5.0);
+  vec3 f0 = mix(vec3(0.035), vec3(0.058, 0.066, 0.075), clamp(frost, 0.0, 1.0));
+  vec3 fresnel=f0+(1.0-f0)*pow(1.0-max(dot(H,V),0.0),5.0);
   col += fresnel*distribution*geometry/(4.0*NoV*NoL)*NoL*uSunCol*0.70;
   col += vec3(0.055,0.085,0.11)*rim*0.32;
 
@@ -1016,6 +1032,22 @@ void main(){
   float line = 1.0 - smoothstep(0.0, 1.0, abs(fract(ph + 0.5) - 0.5)/min(w*1.6, 0.5));
   float dense = 1.0 - smoothstep(0.18, 0.45, w);
   col = mix(col, col*0.58 + vec3(0.02,0.03,0.04), line*dense*uIso*0.8);
+  // Phase-transition filament: 32°F crystalline freeze front (or 0° no-change contour in Δ Map mode)
+  float targetDeg = uDeltaMode > 0.5 ? 0.0 : 32.0;
+  float fwDeg = max(fwidth(degF), 1e-4);
+  float dPhase = abs(degF - targetDeg);
+  float fGate = (1.0 - smoothstep(3.4, 8.8, fwDeg)) * uIso * uFreeze;
+  float fCore = (1.0 - smoothstep(0.0, 1.65, dPhase / fwDeg)) * fGate;
+  float fHalo = exp(-dPhase / max(fwDeg * 4.0, 0.85)) * fGate;
+  if (uDeltaMode < 0.5) {
+    float rime = smoothstep(33.0, 25.0, degF) * exp(-max(32.0 - degF, 0.0) / 5.5) * clamp(uFreeze, 0.0, 1.2);
+    col += vec3(0.07, 0.16, 0.24) * rime * 0.36;
+  }
+  vec3 phaseCol = uDeltaMode > 0.5 ? vec3(0.95, 0.86, 0.62) : vec3(0.80, 0.96, 1.00);
+  vec3 haloCol  = uDeltaMode > 0.5 ? vec3(0.45, 0.34, 0.14) : vec3(0.16, 0.44, 0.60);
+  col = mix(col, phaseCol, clamp(fCore * 0.88, 0.0, 1.0));
+  col += haloCol * fHalo * 0.42;
+  emission += vec4(phaseCol * (fCore * 0.68 + fHalo * 0.20), clamp(fCore * 0.85, 0.0, 1.0));
 
   // hovered state lifts out of the field
   // selection tints toward the interface accent rather than brightening, so a
@@ -1181,15 +1213,20 @@ void main(){
   vec2 drift=vec2(sin(home.y*13.0+uTime*0.16),cos(home.x*11.0-uTime*0.13));
   home += drift*0.032 + vec2(sin(a),cos(a*0.83))*0.018;
   float t = fieldAt(home);
+  float gx = fieldAt(home + vec2(0.018, 0.0)) - fieldAt(home - vec2(0.018, 0.0));
+  float gz = fieldAt(home + vec2(0.0, 0.018)) - fieldAt(home - vec2(0.0, 0.018));
+  vec2 slope = clamp(vec2(gx, gz) * 2.4, vec2(-0.12), vec2(0.12));
   float land = textureLod(uLand, (home-uRect.xy)*uRect.zw, 0.0).r;
   // warm ground convects harder
   float rise = 0.030 + t*0.115;
   float h = fract(ph*7.13 + uTime*rise);
+  home += slope * h * 0.28;
+  t = fieldAt(home);
   float y = t*uRelief + h*uCeil;
   vec3 w = vec3(home.x, y, home.y);
   vec4 c = uVP*vec4(w, 1.0);
   gl_Position = c;
-  vec4 ahead = uVP*vec4(w+vec3(drift.x*0.01,0.025,drift.y*0.01),1.0);
+  vec4 ahead = uVP*vec4(w+vec3(drift.x*0.01+slope.x*0.028,0.025,drift.y*0.01+slope.y*0.028),1.0);
   vec2 direction=(ahead.xy/max(ahead.w,0.001)-c.xy/max(c.w,0.001))*vec2(uScale, uScale);
   vFlow=length(direction)>1e-6?normalize(direction):vec2(0.0,1.0);
   vT = t;
@@ -1227,6 +1264,51 @@ void main(){
   emission = vec4(c*a*1.5,a);
 }`;
 
+const plumeVS = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 aCorner;
+layout(location=1) in vec4 aSegA; // x0, y0, z0, alpha0
+layout(location=2) in vec4 aSegB; // x1, y1, z1, temp01
+uniform mat4 uVP;
+uniform vec2 uRes;
+uniform float uWidth;
+${AIR_UNI}
+${AIR_DEPTH}
+out float vSide; out float vAlpha; out float vTemp;
+void main(){
+  vec3 wa = aSegA.xyz, wb = aSegB.xyz;
+  vec4 ca = uVP * vec4(wa, 1.0), cb = uVP * vec4(wb, 1.0);
+  vec4 c = mix(ca, cb, aCorner.x);
+  vec2 sa = ca.xy / max(ca.w, 1e-4) * uRes, sb = cb.xy / max(cb.w, 1e-4) * uRes;
+  vec2 dir = sb - sa;
+  float len = length(dir);
+  dir = len > 1e-5 ? dir / len : vec2(0.0, 1.0);
+  vec2 nrm = vec2(-dir.y, dir.x);
+  float taper = aSegA.w;
+  c.xy += nrm * aCorner.y * uWidth * (0.45 + 0.75 * taper) * c.w / uRes;
+  vSide = aCorner.y;
+  vAlpha = taper * airTrans(mix(wa, wb, aCorner.x));
+  vTemp = aSegB.w;
+  gl_Position = c;
+}`;
+
+const plumeFS = `#version 300 es
+precision highp float;
+in float vSide; in float vAlpha; in float vTemp;
+uniform float uFreeze01;
+layout(location=0) out vec4 o;
+layout(location=1) out vec4 emission;
+void main(){
+  float prof = exp(-vSide * vSide * 3.2) * (1.0 - smoothstep(0.72, 1.0, abs(vSide)));
+  float cold = 1.0 - smoothstep(uFreeze01 - 0.04, uFreeze01 + 0.06, vTemp);
+  vec3 warmCol = mix(vec3(0.52, 0.86, 0.98), vec3(1.00, 0.74, 0.32), smoothstep(uFreeze01, 0.88, vTemp));
+  vec3 iceCol  = vec3(0.42, 0.88, 1.00);
+  vec3 col = mix(warmCol, iceCol, cold);
+  float a = prof * vAlpha * 0.42;
+  o = vec4(col * a, a);
+  emission = vec4(col * a * 1.85, a);
+}`;
+
 const quadVS = `#version 300 es
 precision highp float;
 layout(location=0) in vec2 aP;
@@ -1261,7 +1343,7 @@ precision highp float;
 in vec2 vUv;
 uniform sampler2D uScene, uB1, uB2;
 uniform vec2 uResolution;
-uniform float uBloom, uTime, uGrain, uVig, uExp;
+uniform float uBloom, uTime, uGrain, uVig, uExp, uSplitPx;
 out vec4 o;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0);}
 vec3 encodeSRGB(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(0.0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));}
@@ -1285,7 +1367,16 @@ vec3 antialias(vec2 uv){
 }
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){
-  vec3 c=antialias(vUv);
+  vec2 uvSample = vUv;
+  float splitGlow = 0.0;
+  if (uSplitPx > 0.0) {
+    float dx = gl_FragCoord.x - uSplitPx;
+    float bevel = exp(-(dx*dx) / 52.0);
+    uvSample.x += sign(dx) * bevel * (1.8 / max(uResolution.x, 1.0));
+    splitGlow = exp(-(dx*dx) / 14.0) * 0.14;
+  }
+  vec3 c=antialias(uvSample);
+  c += vec3(0.45, 0.82, 0.96) * splitGlow;
   c+=(texture(uB1,vUv).rgb*0.60+texture(uB2,vUv).rgb*0.40)*uBloom;
   c=aces(c*uExp);
   vec2 d=vUv-0.5;
@@ -1298,8 +1389,10 @@ void main(){
 
 /* ══════════════════ build ══════════════════ */
 step(6, "Building field");
-let pTerrain, pLine, pSkirt, pStation, pPart, pBright, pBlur, pComp;
-let vaoTerrain, vaoLineIn, vaoLineOut, vaoSkirt, vaoStation, vaoPart, vaoQuad;
+let pTerrain, pLine, pSkirt, pStation, pPart, pPlume, pBright, pBlur, pComp;
+let vaoTerrain, vaoLineIn, vaoLineOut, vaoSkirt, vaoStation, vaoPart, vaoPlume, vaoQuad;
+let bufPlume = null, nPlumeSeg = 0;
+const PLUME_MAX = 56, PLUME_PTS = 8, plumeData = new Float32Array(PLUME_MAX * (PLUME_PTS - 1) * 8);
 let nTerrain = 0, nSegIn = 0, nSegOut = 0, nPart = 0;
 let texField, texRamp, texLand;
 let fboScene, fboA1, fboA2, fboB1, fboB2;
@@ -1396,6 +1489,7 @@ function init(){
   pSkirt   = mkProg(skirtVS, skirtFS, "skirt");
   pStation = mkProg(stationVS, stationFS, "station");
   pPart    = mkProg(partVS, partFS, "particle");
+  pPlume   = mkProg(plumeVS, plumeFS, "plume");
   pBright  = mkProg(quadVS, brightFS, "bright");
   pBlur    = mkProg(quadVS, blurFS, "blur");
   pComp    = mkProg(quadVS, compFS, "comp");
@@ -1465,6 +1559,16 @@ function init(){
     gl.bindVertexArray(vaoPart);
     buf(seeds); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
   }
+
+  vaoPlume = gl.createVertexArray();
+  gl.bindVertexArray(vaoPlume);
+  gl.bindBuffer(gl.ARRAY_BUFFER, cornerBuf);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  bufPlume = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufPlume);
+  gl.bufferData(gl.ARRAY_BUFFER, plumeData.byteLength, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(1, 1);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(2, 1);
 
   vaoQuad = gl.createVertexArray();
   gl.bindVertexArray(vaoQuad);
@@ -1606,7 +1710,7 @@ function unproject(px, py){
 /* nearest station to a screen point, refreshing each one's projected position on the
    way past; -1 when nothing is within reach */
 function nearestStation(px, py, maxPx){
-  if(cmp.active && cmp.left && cmp.right)field.set(px<innerWidth*cmp.split?cmp.left.values:cmp.right.values);
+  if(cmp.active && cmp.left && cmp.right)field.set(cmp.delta && cmp.deltaCache ? cmp.deltaCache.values : (px<innerWidth*cmp.split?cmp.left.values:cmp.right.values));
   const lim = (maxPx || 26)*(maxPx || 26);
   let best = -1, bd = lim;
   for (let i=0;i<ST.length;i++){
@@ -1764,7 +1868,29 @@ function setRamp(i, instant){
   [...rampsEl.children].forEach((b,j)=> b.setAttribute("aria-pressed", j===i?"true":"false"));
   paintLegend();
 }
+const DELTA_MIN = -25, DELTA_SPAN = 100;
 function paintLegend(){
+  if (typeof cmp !== "undefined" && cmp.active && cmp.delta) {
+    const r = RAMPS[rampIdx];
+    $("scaleName").textContent = "Seasonal change (B − A) · " + (unitC ? "°C" : "°F");
+    const stops = [];
+    for (let i=0;i<=24;i++){ const t = i/24; stops.push(rampCSS(r,t) + " " + (t*100).toFixed(1) + "%"); }
+    $("bar").style.background = "linear-gradient(90deg," + stops.join(",") + ")";
+    $("freeze").classList.add("zero");
+    $("freeze").style.left = ((-DELTA_MIN / DELTA_SPAN) * 100).toFixed(2) + "%";
+    const el = $("ticks"); el.innerHTML = "";
+    (unitC ? [-10, 0, 10, 20, 30, 40] : [-20, 0, 20, 40, 60]).forEach(v => {
+      const f = unitC ? v * 9 / 5 : v;
+      const p = (f - DELTA_MIN) / DELTA_SPAN;
+      if (p < 0.015 || p > 0.985) return;
+      const s = document.createElement("span");
+      s.textContent = (v > 0 ? "+" : "") + v + "°";
+      s.style.left = (p * 100).toFixed(2) + "%";
+      el.appendChild(s);
+    });
+    return;
+  }
+  $("freeze").classList.remove("zero");
   const r = RAMPS[rampIdx];
   $("scaleName").textContent = "Mean daily temperature · " + (unitC ? "°C" : "°F");
   const stops = [];
@@ -1920,13 +2046,13 @@ function closePanel(){
 }
 function paintLook(){
   $("pbody").innerHTML='<div id="look"><h3>Shape the atmosphere.</h3><p>Fine light, a sculpted surface, and slow thermal drift. The temperature record stays the same.</p>'+
-    [["radiance","Radiance","Glow around coastlines, pins, and airborne traces."],["atmosphere","Atmosphere","The depth of haze above the thermal surface."],["flow","Flow","The presence of drifting thermal traces."]].map(([key,label,hint])=>
+    [["radiance","Radiance","Glow around coastlines, pins, and airborne traces."],["atmosphere","Atmosphere","The depth of haze above the thermal surface."],["flow","Flow","The presence of drifting thermal traces and cursor plumes."],["freeze","Freeze front","Crystalline 32 °F (0 °C) phase boundary and sub-freezing ice sheen."]].map(([key,label,hint])=>
       '<div class="control"><label for="look-'+key+'">'+label+'<output id="value-'+key+'">'+Math.round(look[key]*100)+'%</output></label><input id="look-'+key+'" type="range" min="0" max="150" step="5" value="'+Math.round(look[key]*100)+'"><small>'+hint+'</small></div>').join('')+
     '<div class="look-actions"><button class="tb" id="motionLook" aria-pressed="'+(!look.motion)+'">'+(look.motion?'Pause ambience':'Resume ambience')+'</button><button class="tb" id="resetLook">Reset look</button></div><p><small>Trails are an artistic interpretation of convection, not measured wind. Timeline playback is controlled separately.</small></p><p><a href="temp_viz.html" target="_blank" rel="noopener">Open the preserved original ↗</a></p></div>';
-  for(const key of ["radiance","atmosphere","flow"]){$("look-"+key).oninput=e=>{look[key]=Number(e.target.value)/100;$("value-"+key).textContent=e.target.value+"%";};}
+  for(const key of ["radiance","atmosphere","flow","freeze"]){$("look-"+key).oninput=e=>{look[key]=Number(e.target.value)/100;$("value-"+key).textContent=e.target.value+"%";};}
   document.querySelector("#look a").onclick=e=>{e.currentTarget.href="temp_viz.html#"+encodeState();};
   $("motionLook").onclick=()=>{look.motion=!look.motion;if(look.motion)RM=false;paintLook();};
-  $("resetLook").onclick=()=>{Object.assign(look,{radiance:0.65,atmosphere:0.65,flow:0.8,motion:!motionQuery.matches});RM=motionQuery.matches;paintLook();};
+  $("resetLook").onclick=()=>{Object.assign(look,{radiance:0.65,atmosphere:0.65,flow:0.8,freeze:1.0,motion:!motionQuery.matches});RM=motionQuery.matches;paintLook();};
 }
 function paintTable(){
   // 32 months is too wide to read at once, so the table shows one year at a time
@@ -2015,6 +2141,7 @@ function paintHelp(){
        copies it.</p>
 
     <h3>Personal discoveries</h3><p>My places searches the existing sampling locations by city or state. Selecting a result pins it and brings it into view. Compare reveals two chosen months through one synchronized camera. Drag the A/B divider or focus it and use arrow keys, Home, or End. Pinned comparisons report B minus A in the current units; an asterisk marks partial months. Done returns to month A.</p>
+    <h3>Phase front, Δ Map & plumes</h3><p>The <b>32 °F (0 °C)</b> isotherm glows as a crystalline phase boundary with ice-roughness specular sheen on sub-freezing ground. Gliding across the surface releases buoyant convective plumes (climbing warm slopes, draining down sub-freezing basins). In Compare, <b>Δ Map</b> sculpts the full 3D seasonal swing (B − A) across the continent. <b>↻</b> loops timeline playback; <b>♪</b> enables procedural thermo-acoustics.</p>
     <h3>Luminous edition</h3><p>Use Look to adjust radiance, atmosphere, and flow, or pause decorative motion. Thermal trails are stylized, not measured wind. The preserved original is available from the Look panel.</p>
     <h3>Light and air</h3>
     <p>The height of the key light is the solar-noon altitude for the mean latitude of the
@@ -2136,6 +2263,7 @@ function togglePin(i){
     pins.push(i);
   }
   syncPins();
+  if (pins.includes(i)) sonifyPin(i);
 }
 function clearPins(){ if (pins.length){ pins = []; syncPins(); } }
 function syncPins(){
@@ -2232,8 +2360,8 @@ function encodeState(){
   if (!iso) p.push("i=0");
   if (flat) p.push("f=1");
   if (pins.length) p.push("p=" + pins.join(","));
-  if(cmp.active)p.push("ca="+cmp.a,"cb="+cmp.b,"split="+cmp.split.toFixed(3));
-  p.push("look="+[look.radiance,look.atmosphere,look.flow].map(v=>v.toFixed(2)).join(","));
+  if(cmp.active){p.push("ca="+cmp.a,"cb="+cmp.b,"split="+cmp.split.toFixed(3));if(cmp.delta)p.push("cd=1");}
+  p.push("look="+[look.radiance,look.atmosphere,look.flow,look.freeze].map(v=>v.toFixed(2)).join(","));
   if(!look.motion)p.push("ambient=0");
   p.push("v=" + [cam.taz, cam.tel, zoomK, cam.ttx, cam.ttz].map(n=>n.toFixed(3)).join(","));
   return p.join("&");
@@ -2252,7 +2380,7 @@ function readState(){
   if (!h) return;
   const q = {};
   for (const kv of h.split("&")){ const i = kv.indexOf("="); if (i > 0) q[kv.slice(0,i)] = kv.slice(i+1); }
-  if(q.look){const values=q.look.split(",").map(Number);if(values.length===3 && values.every(Number.isFinite)){["radiance","atmosphere","flow"].forEach((key,i)=>{look[key]=Math.max(0,Math.min(1.5,values[i]));});}}
+  if(q.look){const values=q.look.split(",").map(Number);if((values.length===3||values.length===4) && values.every(Number.isFinite)){["radiance","atmosphere","flow","freeze"].slice(0,values.length).forEach((key,i)=>{look[key]=Math.max(0,Math.min(1.5,values[i]));});}}
   if(q.ambient==="0")look.motion=false;
   if ("u" in q) setUnit(q.u === "c");
   if ("r" in q){ const r = parseInt(q.r,10); if (r > 0 && r < RAMPS.length) setRamp(r, true); }
@@ -2278,7 +2406,7 @@ function readState(){
     const m = parseFloat(q.m);
     if (isFinite(m)){ month = Math.max(0, Math.min(NM-1, m)); dirtyField = true; }
   }
-  if(AXIS.includes(q.ca)&&AXIS.includes(q.cb)){cmp.a=q.ca;cmp.b=q.cb;const split=Number(q.split);cmp.split=Number.isFinite(split)?Math.max(0.05,Math.min(0.95,split)):0.5;setComparison(true);}
+  if(AXIS.includes(q.ca)&&AXIS.includes(q.cb)){cmp.a=q.ca;cmp.b=q.cb;cmp.delta=q.cd==="1";const split=Number(q.split);cmp.split=Number.isFinite(split)?Math.max(0.05,Math.min(0.95,split)):0.5;setComparison(true);}
   touched = true;      // a shared link opens where it was aimed, not on the intro run
   syncMonth();
 }
@@ -2439,7 +2567,10 @@ function frame(now){
 
   if (playing && !cmp.active){
     month += dt*PLAY_RATE;
-    if (month >= NM-1){ month = NM-1; playing = false; syncPlay(); }
+    if (month >= NM-1){
+      if (loopPlay){ month = month % (NM-1); }
+      else { month = NM-1; playing = false; syncPlay(); }
+    }
     dirtyField = true;
     syncMonth();
   }
@@ -2461,10 +2592,16 @@ function frame(now){
   camUpdate(dt);
   sunFor(month);
   if(cmp.active){
-    const side=cursor && cursor[0]>=innerWidth*cmp.split?cmp.right:cmp.left;
-    field.set(side.values);month=AXIS.indexOf(side.key);
-    if(cmp.hoverKey!==side.key){hoverStation=-1;cmp.hoverKey=side.key;}
-    $("rdmon").textContent=(side===cmp.left?"A · ":"B · ")+monthText(side.key);
+    if(cmp.delta && cmp.deltaCache){
+      field.set(cmp.deltaCache.values);month=AXIS.indexOf(cmp.b);
+      if(cmp.hoverKey!=="delta"){hoverStation=-1;cmp.hoverKey="delta";}
+      $("rdmon").textContent="Δ · B − A";
+    }else{
+      const side=cursor && cursor[0]>=innerWidth*cmp.split?cmp.right:cmp.left;
+      field.set(side.values);month=AXIS.indexOf(side.key);
+      if(cmp.hoverKey!==side.key){hoverStation=-1;cmp.hoverKey=side.key;}
+      $("rdmon").textContent=(side===cmp.left?"A · ":"B · ")+monthText(side.key);
+    }
   }
 
   // hover resolve
@@ -2476,7 +2613,13 @@ function frame(now){
       if (sidx >= 0){
         const t = sampleField(g[0], g[2]);
         $("rdhas").style.display = "block"; $("rdempty").style.display = "none";
-        $("rdt").textContent = fmt1(t);
+        if (cmp.active && cmp.delta) {
+          const dVal = unitC ? (t * 5 / 9) : t;
+          $("rdt").textContent = (dVal >= 0 ? "+" : "−") + Math.abs(dVal).toFixed(1);
+        } else {
+          $("rdt").textContent = fmt1(t);
+        }
+        sonifyHover(t, cursor[0] / Math.max(1, innerWidth));
         $("rdp").innerHTML = STATES[sidx];
         // the glow lights land only, and snaps rather than streaks when it re-enters
         if (glowAmt < 0.02){ glowX = g[0]; glowZ = g[2]; }
@@ -2506,12 +2649,21 @@ function frame(now){
   const gk = 1 - Math.pow(0.0009, dt);
   glowX += (glowTx-glowX)*gk; glowZ += (glowTz-glowZ)*gk;
   glowAmt += (glowTgt-glowAmt)*(1 - Math.pow(0.004, dt));
+  stepPlumes(dt);
+  updateThermoDrone();
 
   if(cmp.active){
-    const mainTexture=texField, cut=Math.round(W*cmp.split);
-    texField=cmp.left.texture;field.set(cmp.left.values);sunFor(AXIS.indexOf(cmp.a));renderScene({x:0,width:cut});
-    texField=cmp.right.texture;field.set(cmp.right.values);sunFor(AXIS.indexOf(cmp.b));renderScene({x:cut,width:W-cut});
-    texField=mainTexture;field.set(cmp.left.values);month=AXIS.indexOf(cmp.a);sunFor(month);
+    const mainTexture=texField;
+    if(cmp.delta && cmp.deltaCache){
+      texField=cmp.deltaCache.texture;field.set(cmp.deltaCache.values);sunFor(AXIS.indexOf(cmp.b));
+      renderScene(null);
+      texField=mainTexture;
+    }else{
+      const cut=Math.round(W*cmp.split);
+      texField=cmp.left.texture;field.set(cmp.left.values);sunFor(AXIS.indexOf(cmp.a));renderScene({x:0,width:cut,cut});
+      texField=cmp.right.texture;field.set(cmp.right.values);sunFor(AXIS.indexOf(cmp.b));renderScene({x:cut,width:W-cut,cut});
+      texField=mainTexture;field.set(cmp.left.values);month=AXIS.indexOf(cmp.a);sunFor(month);
+    }
     paintComparisonValues();
   }else renderScene();
   syncHash(now);
@@ -2538,8 +2690,11 @@ function renderScene(clip){
   gl.uniform1f(pTerrain.u.uRelief, relief);
   gl.uniform1f(pTerrain.u.uHover, hoverState);
   gl.uniform1f(pTerrain.u.uIso, iso);
-  gl.uniform1f(pTerrain.u.uTMin, TMIN);
-  gl.uniform1f(pTerrain.u.uTSpan, TSPAN);
+  const dMode = cmp.active && cmp.delta ? 1 : 0;
+  gl.uniform1f(pTerrain.u.uTMin, dMode ? DELTA_MIN : TMIN);
+  gl.uniform1f(pTerrain.u.uTSpan, dMode ? DELTA_SPAN : TSPAN);
+  gl.uniform1f(pTerrain.u.uFreeze, look.freeze);
+  gl.uniform1f(pTerrain.u.uDeltaMode, dMode);
   gl.uniform2f(pTerrain.u.uTexel, FW/GW, FH/GH);
   setAir(pTerrain, true);
   gl.uniform3fv(pTerrain.u.uSunCol, sun.col);
@@ -2604,6 +2759,19 @@ function renderScene(clip){
     gl.drawArrays(gl.POINTS, 0, nPart);
   }
 
+  // tactile cursor thermal plumes
+  if (nPlumeSeg > 0 && look.motion && !RM && look.flow > 0) {
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(pPlume);
+    gl.uniformMatrix4fv(pPlume.u.uVP, false, mVP);
+    gl.uniform2f(pPlume.u.uRes, W/DPR/2, H/DPR/2);
+    gl.uniform1f(pPlume.u.uWidth, 2.2);
+    gl.uniform1f(pPlume.u.uFreeze01, cmp.active && cmp.delta ? (-DELTA_MIN/DELTA_SPAN) : FREEZE01);
+    setAir(pPlume);
+    gl.bindVertexArray(vaoPlume);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nPlumeSeg);
+  }
+
   // stations
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.useProgram(pStation);
@@ -2651,6 +2819,7 @@ function renderScene(clip){
   gl.uniform1f(pComp.u.uTime, tAcc);
   gl.uniform1f(pComp.u.uGrain, RM ? 0 : 0.0025);
   gl.uniform1f(pComp.u.uVig, 0.25);
+  gl.uniform1f(pComp.u.uSplitPx, clip && clip.cut ? clip.cut : -100.0);
   drawFull();
 
   gl.disable(gl.SCISSOR_TEST);
@@ -2701,7 +2870,7 @@ function setComparison(active){
   document.body.classList.toggle("comparing",active);$("btnCompare").setAttribute("aria-pressed",String(active));
   $("comparison").setAttribute("aria-hidden",String(!active));$("divider").tabIndex=active?0:-1;
   dirtyField=true;cmp.stamp="";cmp.hoverKey="";hoverStation=-1;cursor=null;syncMonth();updateDivider(cmp.split);paintComparisonValues();
-  if(!active){for(const key of ["left","right"]){if(cmp[key])gl.deleteTexture(cmp[key].texture);cmp[key]=null;}$("btnCompare").focus({preventScroll:true});}
+  if(!active){cmp.delta=false;document.body.classList.remove("delta-mode");$("deltaCompare").setAttribute("aria-pressed","false");for(const key of ["left","right","deltaCache"]){if(cmp[key])gl.deleteTexture(cmp[key].texture);cmp[key]=null;}paintLegend();$("btnCompare").focus({preventScroll:true});}
 }
 function updateDivider(split){
   cmp.split=Math.max(0.05,Math.min(0.95,split));const percent=Math.round(cmp.split*100);
@@ -2717,6 +2886,18 @@ function comparisonField(key,old){
 }
 function prepareComparison(){
   cmp.left=comparisonField(cmp.a,cmp.left);cmp.right=comparisonField(cmp.b,cmp.right);
+  if(cmp.delta){
+    const dKey=cmp.a+"|"+cmp.b;
+    if(!cmp.deltaCache || cmp.deltaCache.key!==dKey || cmp.deltaCache.source!==MV){
+      if(cmp.deltaCache)gl.deleteTexture(cmp.deltaCache.texture);
+      const vals=new Float32Array(GN);
+      for(let i=0;i<GN;i++){
+        const dF=(cmp.right.values[i]-cmp.left.values[i])*TSPAN;
+        vals[i]=Math.max(0,Math.min(1,(dF-DELTA_MIN)/DELTA_SPAN));
+      }
+      cmp.deltaCache={key:dKey,source:MV,values:vals,texture:tex2d(GW,GH,gl.R16F,gl.RED,gl.FLOAT,vals,gl.LINEAR)};
+    }
+  }
 }
 function comparisonRows(){
   if(!AXIS.includes(cmp.a)||!AXIS.includes(cmp.b))return [];
@@ -2734,7 +2915,8 @@ function paintComparisonValues(){
 }
 $("monthA").onchange=e=>{cmp.a=e.target.value;month=AXIS.indexOf(cmp.a);dirtyField=true;cmp.stamp="";syncMonth();};
 $("monthB").onchange=e=>{cmp.b=e.target.value;cmp.stamp="";};
-$("centerCompare").onclick=()=>updateDivider(0.5);
+$("centerCompare").onclick=()=>{if(cmp.delta)setDeltaMode(false);updateDivider(0.5);};
+$("deltaCompare").onclick=()=>setDeltaMode(!cmp.delta);
 $("closeCompare").onclick=()=>setComparison(false);
 const divider=$("divider");let dividing=null;
 divider.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();dividing=e.pointerId;divider.setPointerCapture(e.pointerId);divider.focus({preventScroll:true});updateDivider(e.clientX/innerWidth);};
@@ -2742,7 +2924,184 @@ divider.onpointermove=e=>{if(dividing===e.pointerId){e.preventDefault();updateDi
 for(const event of ["pointerup","pointercancel","lostpointercapture"])divider.addEventListener(event,e=>{if(dividing===e.pointerId)dividing=null;});
 divider.onkeydown=e=>{let next=cmp.split;if(e.key==="ArrowLeft"||e.key==="ArrowDown")next-=e.shiftKey?0.1:0.02;else if(e.key==="ArrowRight"||e.key==="ArrowUp")next+=e.shiftKey?0.1:0.02;else if(e.key==="Home")next=0.05;else if(e.key==="End")next=0.95;else return;e.preventDefault();e.stopPropagation();updateDivider(next);};
 
+
+/* ══════════════════ Iteration 03: Plumes, Δ Map, Loop & Thermo-Acoustics ══════════════════ */
+let loopPlay = true;
+$("loopPlay").onclick = () => {
+  loopPlay = !loopPlay;
+  $("loopPlay").setAttribute("aria-pressed", String(loopPlay));
+};
+
+function setDeltaMode(on) {
+  if (!cmp.active) return;
+  cmp.delta = Boolean(on);
+  document.body.classList.toggle("delta-mode", cmp.delta);
+  $("deltaCompare").setAttribute("aria-pressed", String(cmp.delta));
+  hoverStation = -1; cmp.hoverKey = "";
+  paintLegend();
+}
+
+/* 3D Advective-Convective Cursor Plume Ribbons */
+const plumes = [];
+let plumeSpawnAcc = 0, prevGlowX = CX, prevGlowZ = CZ;
+function sampleNorm(x, z) {
+  const fx = (x - FX0) / FW * GW - 0.5, fz = (z - FZ0) / FH * GH - 0.5;
+  const x0 = Math.max(0, Math.min(GW - 1, Math.floor(fx))), z0 = Math.max(0, Math.min(GH - 1, Math.floor(fz)));
+  const x1 = Math.min(GW - 1, x0 + 1), z1 = Math.min(GH - 1, z0 + 1);
+  const tx = Math.max(0, Math.min(1, fx - x0)), tz = Math.max(0, Math.min(1, fz - z0));
+  const a = field[z0 * GW + x0], b = field[z0 * GW + x1], c = field[z1 * GW + x0], d = field[z1 * GW + x1];
+  return (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * tz;
+}
+function spawnPlume(wx, wz, boost) {
+  if (plumes.length >= PLUME_MAX) plumes.shift();
+  const ang = Math.random() * Math.PI * 2, rad = (0.008 + Math.random() * 0.028) * (boost ? 1.3 : 1);
+  const x = wx + Math.cos(ang) * rad, z = wz + Math.sin(ang) * rad;
+  if (stateAt(x, z) < 0) return;
+  const tn = sampleNorm(x, z), y = tn * relief + 0.004;
+  const pts = [];
+  for (let k = 0; k < PLUME_PTS; k++) pts.push(x, y, z);
+  plumes.push({ pts, age: 0, life: 1.15 + Math.random() * 0.55, seed: Math.random() * 6.28, tn });
+}
+function stepPlumes(dt) {
+  if (RM || !look.motion || look.flow <= 0) { nPlumeSeg = 0; return; }
+  const moved = Math.hypot(glowX - prevGlowX, glowZ - prevGlowZ);
+  prevGlowX = glowX; prevGlowZ = glowZ;
+  if (cursor && !drag && hoverState >= 0 && glowAmt > 0.25) {
+    plumeSpawnAcc += dt * (4.5 + Math.min(26, moved * 140));
+    while (plumeSpawnAcc >= 1) {
+      plumeSpawnAcc -= 1;
+      spawnPlume(glowX, glowZ, moved > 0.01);
+    }
+  }
+  const fCut = cmp.active && cmp.delta ? (-DELTA_MIN / DELTA_SPAN) : FREEZE01;
+  for (let i = plumes.length - 1; i >= 0; i--) {
+    const p = plumes[i];
+    p.age += dt;
+    if (p.age >= p.life) { plumes.splice(i, 1); continue; }
+    const hx = p.pts[0], hy = p.pts[1], hz = p.pts[2];
+    const tn = sampleNorm(hx, hz);
+    p.tn = tn;
+    const e = 0.018;
+    const gx = sampleNorm(hx + e, hz) - sampleNorm(hx - e, hz);
+    const gz = sampleNorm(hx, hz + e) - sampleNorm(hx, hz - e);
+    const isCold = tn < fCut;
+    // Warm plumes spiral upslope (+grad) and convect high; sub-freezing plumes drain katabatically (-grad)
+    const dirSign = isCold ? -1.4 : 1.8;
+    const swirl = p.age * 3.4 + p.seed;
+    const vx = gx * dirSign + Math.cos(swirl) * 0.032;
+    const vz = gz * dirSign + Math.sin(swirl) * 0.032;
+    const vy = isCold ? 0.022 + tn * 0.04 : 0.055 + tn * 0.16;
+    const nx = hx + vx * dt, nz = hz + vz * dt;
+    const floorY = sampleNorm(nx, nz) * relief + 0.003;
+    const ny = Math.max(floorY, hy + vy * dt);
+    for (let k = PLUME_PTS - 1; k > 0; k--) {
+      p.pts[k * 3] = p.pts[(k - 1) * 3];
+      p.pts[k * 3 + 1] = p.pts[(k - 1) * 3 + 1];
+      p.pts[k * 3 + 2] = p.pts[(k - 1) * 3 + 2];
+    }
+    p.pts[0] = nx; p.pts[1] = ny; p.pts[2] = nz;
+  }
+  let ptr = 0;
+  for (let i = 0; i < plumes.length; i++) {
+    const p = plumes[i], lifeFade = Math.sin(Math.min(1, p.age / p.life) * Math.PI);
+    for (let k = 0; k < PLUME_PTS - 1; k++) {
+      const segFade = (1 - k / (PLUME_PTS - 1)) * lifeFade * look.flow;
+      plumeData[ptr++] = p.pts[k * 3];
+      plumeData[ptr++] = p.pts[k * 3 + 1];
+      plumeData[ptr++] = p.pts[k * 3 + 2];
+      plumeData[ptr++] = segFade;
+      plumeData[ptr++] = p.pts[(k + 1) * 3];
+      plumeData[ptr++] = p.pts[(k + 1) * 3 + 1];
+      plumeData[ptr++] = p.pts[(k + 1) * 3 + 2];
+      plumeData[ptr++] = p.tn;
+    }
+  }
+  nPlumeSeg = ptr / 8;
+  if (nPlumeSeg > 0) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufPlume);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, plumeData.subarray(0, ptr));
+  }
+}
+
+/* Opt-in Procedural Thermo-Acoustics (zero external audio files) */
+let soundOn = false, audioCtx = null, audioMaster = null, thermoDrone = null, lastHoverSide = 0, lastFreezePing = 0;
+const THERMO_SCALE = [196.00, 220.00, 246.94, 293.66, 329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00];
+function ensureThermoAudio() {
+  if (audioCtx) return audioCtx;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  audioCtx = new Ctx();
+  const master = audioCtx.createGain(), delay = audioCtx.createDelay(0.6), fb = audioCtx.createGain(), damp = audioCtx.createBiquadFilter();
+  master.gain.value = 0.20; delay.delayTime.value = 0.26; fb.gain.value = 0.24; damp.type = "lowpass"; damp.frequency.value = 1900;
+  master.connect(audioCtx.destination); master.connect(delay); delay.connect(damp); damp.connect(fb); fb.connect(delay); damp.connect(audioCtx.destination);
+  audioMaster = master;
+
+  const dg = audioCtx.createGain(), df = audioCtx.createBiquadFilter();
+  dg.gain.value = 0.0001; df.type = "lowpass"; df.frequency.value = 260; df.Q.value = 1.4;
+  const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+  o1.type = "sine"; o1.frequency.value = 98.0; o2.type = "triangle"; o2.frequency.value = 146.83; g2.gain.value = 0.28;
+  o1.connect(df); o2.connect(g2); g2.connect(df); df.connect(dg); dg.connect(master);
+  o1.start(); o2.start();
+  thermoDrone = { gain: dg, filter: df, o2 };
+  return audioCtx;
+}
+function thermoChime(freq, gain = 0.09, decay = 1.1, pan = 0, when = 0) {
+  if (!soundOn || !ensureThermoAudio()) return;
+  if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+  const t0 = audioCtx.currentTime + when, env = audioCtx.createGain();
+  env.gain.setValueAtTime(0.0001, t0); env.gain.linearRampToValueAtTime(gain, t0 + 0.01); env.gain.exponentialRampToValueAtTime(0.0001, t0 + decay);
+  if (audioCtx.createStereoPanner) { const p = audioCtx.createStereoPanner(); p.pan.setValueAtTime(Math.max(-0.8, Math.min(0.8, pan)), t0); env.connect(p); p.connect(audioMaster); }
+  else env.connect(audioMaster);
+  const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+  o1.type = "sine"; o1.frequency.setValueAtTime(freq, t0);
+  o2.type = "sine"; o2.frequency.setValueAtTime(freq * 2, t0); g2.gain.setValueAtTime(0.15, t0);
+  o1.connect(env); o2.connect(g2); g2.connect(env);
+  o1.start(t0); o2.start(t0); o1.stop(t0 + decay + 0.04); o2.stop(t0 + decay + 0.04);
+}
+function toggleSound() {
+  soundOn = !soundOn;
+  $("btnSound").setAttribute("aria-pressed", String(soundOn));
+  if (soundOn && ensureThermoAudio()) {
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    thermoDrone.gain.gain.setTargetAtTime(0.11, audioCtx.currentTime, 0.35);
+    thermoChime(392.0, 0.08, 1.0, -0.15, 0); thermoChime(587.33, 0.06, 1.2, 0.15, 0.08);
+  } else if (thermoDrone && audioCtx) {
+    thermoDrone.gain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.25);
+  }
+}
+$("btnSound").onclick = toggleSound;
+function updateThermoDrone() {
+  if (!soundOn || !thermoDrone || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  thermoDrone.filter.frequency.setTargetAtTime(190 + sun.warm * 240, t, 0.15);
+  thermoDrone.o2.frequency.setTargetAtTime(146.83 * (0.995 + sun.warm * 0.01), t, 0.15);
+}
+function sonifyHover(degF, uScreen) {
+  if (!soundOn || !audioCtx) return;
+  const thresh = cmp.active && cmp.delta ? 0 : 32;
+  const side = degF >= thresh ? 1 : -1;
+  const now = performance.now();
+  if (lastHoverSide !== 0 && side !== lastHoverSide && now - lastFreezePing > 220) {
+    lastFreezePing = now;
+    // Crystalline frost glint when crossing the 32°F freeze front
+    const pan = uScreen * 1.4 - 0.7;
+    thermoChime(1174.66, 0.055, 0.65, pan, 0);
+    thermoChime(1760.0, 0.035, 0.55, pan, 0.04);
+  }
+  lastHoverSide = side;
+}
+function sonifyPin(idx) {
+  if (!soundOn) return;
+  const mk = Math.max(0, Math.min(NM - 1, Math.round(month)));
+  const tn = Math.max(0, Math.min(1, nrm(MV[idx * NM + mk])));
+  const note = THERMO_SCALE[Math.min(THERMO_SCALE.length - 1, Math.floor(tn * THERMO_SCALE.length))];
+  thermoChime(note, 0.095, 1.3, 0, 0);
+}
+
 window.__dbg = {
+  plumes(){return {active:plumes.length,segments:nPlumeSeg};},
+  deltaMode(v){if(typeof v==="boolean")setDeltaMode(v);return cmp.delta;},
+  sound(){return soundOn;},
   comparison(){return {active:cmp.active,a:cmp.a,b:cmp.b,split:cmp.split,rows:comparisonRows()};},
   focusPlace(name){const s=ST.find(s=>s.name===name);if(s)choosePlace(s.i);},
   look(){return {...look,time:tAcc};},

@@ -66,6 +66,7 @@
       "radiance": 0.65,
       "atmosphere": 0.65,
       "flow": 0.8,
+      "freeze": 1,
       "motion": false,
       "time": 0
     }

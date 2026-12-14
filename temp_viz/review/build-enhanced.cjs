@@ -198,6 +198,7 @@ replace('#readout{width:154px}', '#readout{width:172px}');
 replace('  $("motionLook").onclick=', '  document.querySelector("#look a").onclick=e=>{e.currentTarget.href="temp_viz.html#"+encodeState();};\n  $("motionLook").onclick=');
 
 html = require('./experience.cjs')(html);
+html = require('./phenomena.cjs')(html);
 
 const data = text=>text.match(/<script[^>]*id="mapdata"[^>]*>([\s\S]*?)<\/script>/)[1];
 if(data(html)!==data(original.toString('utf8').replace(/\r\n/g,'\n')))throw Error('Embedded data changed');
