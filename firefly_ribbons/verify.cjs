@@ -83,10 +83,17 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
  for(const w of [360,768,1024]){await send('Emulation.setDeviceMetricsOverride',{width:w,height:900,deviceScaleFactor:1,mobile:w<721});await delay(120);assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,`overflow at ${w}`);if(w===768){const tablet=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});fs.writeFileSync('preview-tablet.png',Buffer.from(tablet.data,'base64'));}}
  // Actual pointer input on a loom spark opens the same encounter as archive selection.
  await evaluate("setView('loom',true);setPaused(true);draw()");
+ // Brushing across a loom ribbon plucks its silk spring and releases ember motes.
+ const midPt=await evaluate("(()=>{const rr=renderedRibbons.find(x=>x.r.id===5),p=rr.points[24];return {x:p.x,y:p.y};})()");
+ await evaluate(`brushRibbons(${midPt.x},${midPt.y},16,4);draw()`);
+ assert.equal(await evaluate('plucks.has(5) && embers.length>0'),true);
+ await evaluate("$('soundToggle').click()");assert.equal(await evaluate("$('soundToggle').getAttribute('aria-pressed')"),'true');
+ await evaluate("$('soundToggle').click()");assert.equal(await evaluate("$('soundToggle').getAttribute('aria-pressed')"),'false');
  const target=await evaluate("(()=>{const p=hitPoints.find(p=>p.r.id===5),b=canvas.getBoundingClientRect();return {x:p.x+b.left,y:p.y+b.top};})()");
  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...target});
  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...target});
  assert.equal(await evaluate('state.focused'),5);
+ assert.equal(await evaluate('ignitions.length>0'),true);
  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  await send('Page.reload');await delay(600);assert.equal(await evaluate('state.paused'),true);
  assert.equal(await evaluate('openingActive'),false);
